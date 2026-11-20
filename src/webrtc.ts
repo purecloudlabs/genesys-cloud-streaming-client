@@ -176,14 +176,7 @@ export class WebrtcExtension extends EventEmitter implements StreamingClientExte
     }, {});
     this.stanzaInstance.jingle.sessions = sessionsMap;
 
-    if (this.refreshIceServersTimer) {
-      clearInterval(this.refreshIceServersTimer);
-      this.refreshIceServersTimer = null;
-    }
-
     stanzaInstance.on('iq:set:genesysWebrtc', this.handleGenesysWebrtcStanza.bind(this));
-
-    this.refreshIceServersTimer = setInterval(this.refreshIceServers.bind(this), ICE_SERVER_REFRESH_PERIOD);
 
     this.client.emit('sessionManagerChange', stanzaInstance);
   }

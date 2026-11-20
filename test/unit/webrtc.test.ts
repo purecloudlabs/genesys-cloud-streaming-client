@@ -1924,16 +1924,6 @@ describe('handleStanzaInstanceChange', () => {
     expect(changeSpy).toHaveBeenCalledWith(stanza);
   });
 
-  it('should clear the ice timer', async () => {
-    webrtc['refreshIceServersTimer'] = 123 as any;
-
-    const spy = jest.spyOn(window, 'clearInterval');
-
-    await webrtc.handleStanzaInstanceChange(stanza);
-
-    expect(spy).toHaveBeenCalledWith(123);
-  });
-
   it('should set existing sessions on the new Stanza instance', async () => {
     webrtc['stanzaSessions'] = [
       { id: 'session24' } as StanzaMediaSession,
