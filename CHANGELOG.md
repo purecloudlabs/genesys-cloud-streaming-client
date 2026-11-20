@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 * [STREAM-2961](https://inindca.atlassian.net/browse/STREAM-2961) - Make one external service discovery request and filter on the results rather than making 2 separate requests for STUN and TURN.
+* [STREAM-2300](https://inindca.atlassian.net/browse/STREAM-2300) - Consolidate refreshing ICE servers in the `connected` event handler to reduce the number of requests we make.
 
 ### Fixed
 * [STREAM-1786](https://inindca.atlassian.net/browse/STREAM-1786) - Catch and log failures (e.g. timeouts) when sending ice candidates and the `session-info: active` message so they no longer surface as unhandled promise rejections.
