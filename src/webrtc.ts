@@ -176,14 +176,7 @@ export class WebrtcExtension extends EventEmitter implements StreamingClientExte
     }, {});
     this.stanzaInstance.jingle.sessions = sessionsMap;
 
-    if (this.refreshIceServersTimer) {
-      clearInterval(this.refreshIceServersTimer);
-      this.refreshIceServersTimer = null;
-    }
-
     stanzaInstance.on('iq:set:genesysWebrtc', this.handleGenesysWebrtcStanza.bind(this));
-
-    this.refreshIceServersTimer = setInterval(this.refreshIceServers.bind(this), ICE_SERVER_REFRESH_PERIOD);
 
     this.client.emit('sessionManagerChange', stanzaInstance);
   }
@@ -193,7 +186,7 @@ export class WebrtcExtension extends EventEmitter implements StreamingClientExte
       sdpSemantics: 'unified-plan'
     });
 
-    await this.configureStanzaIceServers(stanzaInstance);
+    this.configureStanzaIceServers(stanzaInstance);
 
     stanzaInstance.stanzas.define(definitions);
     stanzaInstance.jingle.prepareSession = this.prepareSession.bind(this);
@@ -231,14 +224,7 @@ export class WebrtcExtension extends EventEmitter implements StreamingClientExte
   private configureStanzaIceServers (stanzaInstance: NamedAgent) {
     /* clear out stanzas default use of google's stun server */
     stanzaInstance.jingle.config.iceServers = [];
-
-    /**
-     * NOTE: calling this here should not interfere with the `webrtc.ts` extension
-     *  refreshingIceServers since that is async and this constructor is sync
-     */
     this.setIceServers([], stanzaInstance);
-
-    return this._refreshIceServers(stanzaInstance);
   }
 
   private async handleGenesysOffer (iq: IQ) {

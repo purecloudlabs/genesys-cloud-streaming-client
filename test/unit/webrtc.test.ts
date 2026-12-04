@@ -1887,19 +1887,29 @@ describe('configureStanzaIceServers', () => {
   let client: Client;
   let webrtc: WebrtcExtension;
   let stanza: NamedAgent;
-  let refreshSpy: jest.Mock;
 
   beforeEach(() => {
     client = new Client({});
     webrtc = new WebrtcExtension(client as any, {} as any);
     stanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
-    refreshSpy = webrtc._refreshIceServers = jest.fn();
   });
 
-  it('should fetch the ice servers', async () => {
-    refreshSpy.mockResolvedValue(null);
+  it('should clear the ICE servers config in Stanza', () => {
+    stanza.jingle.config.iceServers = [{ urls: 'turn:turn.server.com' }];
+
     webrtc['configureStanzaIceServers'](stanza);
-    expect(refreshSpy).toHaveBeenCalled();
+
+    expect(stanza.jingle.config.iceServers.length).toBe(0);
+  });
+
+  it('should clear both our ICE servers and those in Stanza', () => {
+    webrtc['iceServers'] = [{ urls: 'turn:turn.server.com' }];
+    stanza.jingle.iceServers = [{ urls: 'turn:turn.server.com' }];
+
+    webrtc['configureStanzaIceServers'](stanza);
+
+    expect(webrtc['iceServers'].length).toBe(0);
+    expect(stanza.jingle.iceServers.length).toBe(0);
   });
 });
 
@@ -1922,16 +1932,6 @@ describe('handleStanzaInstanceChange', () => {
 
     await webrtc.handleStanzaInstanceChange(stanza);
     expect(changeSpy).toHaveBeenCalledWith(stanza);
-  });
-
-  it('should clear the ice timer', async () => {
-    webrtc['refreshIceServersTimer'] = 123 as any;
-
-    const spy = jest.spyOn(window, 'clearInterval');
-
-    await webrtc.handleStanzaInstanceChange(stanza);
-
-    expect(spy).toHaveBeenCalledWith(123);
   });
 
   it('should set existing sessions on the new Stanza instance', async () => {
