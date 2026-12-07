@@ -68,7 +68,7 @@ describe('AlertingLeader', () => {
   describe('setupAlertingLeader', () => {
     it('should set up alerting leader if configured', async () => {
       const clientOptions = { alertableInteractionTypes: [ AlertableInteractionTypes.voice ] };
-      const alertingLeader = new AlertingLeaderExtension({} as unknown as Client, clientOptions as IClientOptions);
+      const alertingLeader = new AlertingLeaderExtension(new FakeClient({}) as unknown as Client, clientOptions as IClientOptions);
       const subscribeSpy = jest.fn();
       alertingLeader['subscribeToAlertingLeader'] = subscribeSpy;
       const markAlertableSpy = jest.fn();
@@ -277,6 +277,24 @@ describe('AlertingLeader', () => {
 
       expect(result).toBeTruthy();
       expect(patchData['alertable']).toBeTruthy();
+      axiosMock.restore();
+    });
+
+    it('should not mark the connection as alertable via HTTP if alertable types were sent on channel creation', async () => {
+      const fakeClient = new FakeClient({
+        apiHost: 'example.com',
+        userId: 'abc123',
+        experimentalFeatures: { sendAlertableInteractionTypesOnChannelCreation: true }
+      }) as unknown as Client;
+      const alertingLeader = new AlertingLeaderExtension(fakeClient, {} as IClientOptions);
+      alertingLeader['connectionId'] = 'connection123';
+
+      const axiosMock = new AxiosMockAdapter(axios);
+
+      const result = await alertingLeader['markAsAlertable']();
+
+      expect(result).toBeUndefined();
+      expect(axiosMock.history.patch).toHaveLength(0);
       axiosMock.restore();
     });
 
@@ -500,6 +518,24 @@ describe('AlertingLeader', () => {
       await alertingLeader['getAlertingLeaderEarly']();
 
       expect(alertingLeaderExposedApi.getLeaderStatus()).toMatchObject(expectedPayload);
+      axiosMock.restore();
+    });
+
+    it('should not get alerting leader early if alertable types were sent on channel creation', async () => {
+      const axiosMock = new AxiosMockAdapter(axios);
+      const fakeClient = new FakeClient({
+        apiHost: 'example.com',
+        experimentalFeatures: { sendAlertableInteractionTypesOnChannelCreation: true }
+      }) as unknown as Client;
+      const clientOptions = { alertableInteractionTypes: [ AlertableInteractionTypes.voice ] };
+      const alertingLeader = new AlertingLeaderExtension(fakeClient, clientOptions as IClientOptions);
+      const getAlertingLeaderSpy = jest.fn();
+      alertingLeader['getAlertingLeader'] = getAlertingLeaderSpy;
+
+      await alertingLeader['getAlertingLeaderEarly']();
+
+      expect(getAlertingLeaderSpy).not.toHaveBeenCalled();
+      expect(axiosMock.history.get).toHaveLength(0);
       axiosMock.restore();
     });
 

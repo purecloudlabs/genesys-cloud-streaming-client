@@ -1324,7 +1324,8 @@ describe('prepareForConnect', () => {
 
   beforeEach(() => {
     client = new Client({
-      host: defaultOptions.host
+      host: defaultOptions.host,
+      experimentalFeatures: { sendAlertableInteractionTypesOnChannelCreation: true }
     });
 
     setConfigSpy = client['connectionManager'].setConfig = jest.fn();
@@ -1455,6 +1456,27 @@ describe('prepareForConnect', () => {
 
     const httpArguments = httpSpy.mock.calls[0];
     expect(httpArguments[0]).toBe('notifications/channels?connectionType=streaming&alertableInteractions=voice&alertableInteractions=video');
+  });
+
+  it('should not pass alertable interaction types when the experimental feature is not enabled', async () => {
+    client.config.userId = 'abc123';
+    client.config.jid = 'myJid';
+    client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice];
+    client.config.experimentalFeatures = undefined;
+
+    await client['prepareForConnect']();
+    expect(httpSpy.mock.calls[0][0]).toBe('notifications/channels?connectionType=streaming');
+  });
+
+  it('should not pass alertable interaction types when the experimental feature is false', async () => {
+    client.config.userId = 'abc123';
+    client.config.jid = 'myJid';
+    client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice];
+    client.config.experimentalFeatures = { sendAlertableInteractionTypesOnChannelCreation: false };
+
+    await client['prepareForConnect']();
+
+    expect(httpSpy.mock.calls[0][0]).toBe('notifications/channels?connectionType=streaming');
   });
 });
 

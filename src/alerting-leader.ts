@@ -63,6 +63,10 @@ export class AlertingLeaderExtension extends EventEmitter implements StreamingCl
   }
 
   private async markAsAlertable (): Promise<any> {
+    if (this.client.config.experimentalFeatures?.sendAlertableInteractionTypesOnChannelCreation) {
+      return;
+    }
+
     const userId = this.client.config.userId;
     const connectionsRequestOptions: RequestApiOptions = {
       method: 'patch',
@@ -126,6 +130,10 @@ export class AlertingLeaderExtension extends EventEmitter implements StreamingCl
   }
 
   private async getAlertingLeaderEarly (): Promise<void> {
+    if (this.client.config.experimentalFeatures?.sendAlertableInteractionTypesOnChannelCreation) {
+      return;
+    }
+
     try {
       await this.getAlertingLeader();
     } catch (error) {
