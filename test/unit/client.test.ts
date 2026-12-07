@@ -1360,6 +1360,17 @@ describe('prepareForConnect', () => {
     expect(httpSpy).not.toHaveBeenCalled();
   });
 
+  it('should set hardReconnectRequired if max channel reuses are hit', async () => {
+    client.hardReconnectRequired = false;
+    client['channelReuses'] = 11;
+
+    await client['prepareForConnect']();
+    expect(setConfigSpy).toHaveBeenCalled();
+    expect(httpSpy).toHaveBeenCalled();
+    expect(client['channelReuses']).toEqual(0);
+    expect(client.hardReconnectRequired).toBeFalsy();
+  });
+
   it('should fetch jid if not present in config', async () => {
     client.config.userId = 'abc123';
 
@@ -1414,17 +1425,6 @@ describe('prepareForConnect', () => {
 
     expect(client.hardReconnectRequired).toBeFalsy();
     expect(setConfigSpy).toHaveBeenCalled();
-  });
-
-  it('should set hardReconnectRequired if max channel reuses are hit', async () => {
-    client.hardReconnectRequired = false;
-    client['channelReuses'] = 11;
-
-    await client['prepareForConnect']();
-    expect(setConfigSpy).toHaveBeenCalled();
-    expect(httpSpy).toHaveBeenCalled();
-    expect(client['channelReuses']).toEqual(0);
-    expect(client.hardReconnectRequired).toBeFalsy();
   });
 });
 
