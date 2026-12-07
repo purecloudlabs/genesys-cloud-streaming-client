@@ -1426,6 +1426,14 @@ describe('prepareForConnect', () => {
     expect(client.hardReconnectRequired).toBeFalsy();
     expect(setConfigSpy).toHaveBeenCalled();
   });
+
+  it('should use a connection type of "streaming" for XMPP', async () => {
+    client.config.userId = 'abc123';
+    client.config.jid = 'myJid';
+
+    await client['prepareForConnect']();
+    expect(httpSpy).toHaveBeenCalledWith('notifications/channels?connectionType=streaming', expect.anything());
+  });
 });
 
 describe('proxyStanzaEvents', () => {
@@ -1863,7 +1871,7 @@ describe('JID maintenance', () => {
         if (path === 'users/me') {
           return Promise.resolve({ data: { id: 'abc123', chat: { jabberId: 'test-jid' } } });
         }
-        if (path === 'notifications/channels?connectionType=streaming') {
+        if (path.startsWith('notifications/channels')) {
           return Promise.resolve({ data: { id: 'test-channel' } });
         }
         return Promise.reject(new Error('Unexpected path'));
@@ -1909,7 +1917,7 @@ describe('JID maintenance', () => {
         if (path === 'users/me') {
           return Promise.resolve({ data: { id: 'abc123', chat: { jabberId: 'test-jid' } } });
         }
-        if (path === 'notifications/channels?connectionType=streaming') {
+        if (path.startsWith('notifications/channels')) {
           return Promise.resolve({ data: { id: 'test-channel' } });
         }
         return Promise.reject(new Error('Unexpected path'));
