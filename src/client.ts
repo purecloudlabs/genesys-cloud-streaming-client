@@ -768,8 +768,10 @@ export class Client extends EventEmitter {
         logger: this.logger
       };
       const params = new URLSearchParams({ connectionType: 'streaming' });
-      for (const interactionType of this.config.alertableInteractionTypes ?? []) {
-        params.append('alertableInteractionTypes', interactionType);
+      if (this.config.experimentalFeatures?.sendAlertableInteractionTypesOnChannelCreation) {
+        for (const interactionType of this.config.alertableInteractionTypes ?? []) {
+          params.append('alertableInteractionTypes', interactionType);
+        }
       }
       const channelPromise = await this.http.requestApi(`notifications/channels?${params.toString()}`, channelRequestOpts)
         .then(res => res.data.id);

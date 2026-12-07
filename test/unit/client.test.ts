@@ -1439,6 +1439,7 @@ describe('prepareForConnect', () => {
     client.config.userId = 'abc123';
     client.config.jid = 'myJid';
     client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice];
+    client.config.experimentalFeatures = { sendAlertableInteractionTypesOnChannelCreation: true };
 
     await client['prepareForConnect']();
 
@@ -1450,11 +1451,32 @@ describe('prepareForConnect', () => {
     client.config.userId = 'abc123';
     client.config.jid = 'myJid';
     client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice, 'video' as any];
+    client.config.experimentalFeatures = { sendAlertableInteractionTypesOnChannelCreation: true };
 
     await client['prepareForConnect']();
 
     const httpArguments = httpSpy.mock.calls[0];
     expect(httpArguments[0]).toBe('notifications/channels?connectionType=streaming&alertableInteractionTypes=voice&alertableInteractionTypes=video');
+  });
+
+  it('should not pass alertable interaction types when the experimental feature is not enabled', async () => {
+    client.config.userId = 'abc123';
+    client.config.jid = 'myJid';
+    client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice];
+
+    await client['prepareForConnect']();
+    expect(httpSpy.mock.calls[0][0]).toBe('notifications/channels?connectionType=streaming');
+  });
+
+  it('should not pass alertable interaction types when the experimental feature is false', async () => {
+    client.config.userId = 'abc123';
+    client.config.jid = 'myJid';
+    client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice];
+    client.config.experimentalFeatures = { sendAlertableInteractionTypesOnChannelCreation: false };
+
+    await client['prepareForConnect']();
+
+    expect(httpSpy.mock.calls[0][0]).toBe('notifications/channels?connectionType=streaming');
   });
 });
 
