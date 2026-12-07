@@ -11,7 +11,7 @@ import OfflineError from '../../src/types/offline-error';
 import EventEmitter from 'events';
 import { NamedAgent } from '../../src/types/named-agent';
 import { flushPromises } from '../helpers/testing-utils';
-import { SCConnectionData, StreamingClientErrorTypes, StreamingClientError } from '../../src';
+import { SCConnectionData, StreamingClientErrorTypes, StreamingClientError, AlertableInteractionTypes } from '../../src';
 import { Ping } from '../../src/ping';
 import { ServerMonitor } from '../../src/server-monitor';
 import UserCancelledError from '../../src/types/user-cancelled-error';
@@ -1433,6 +1433,28 @@ describe('prepareForConnect', () => {
 
     await client['prepareForConnect']();
     expect(httpSpy).toHaveBeenCalledWith('notifications/channels?connectionType=streaming', expect.anything());
+  });
+
+  it('should pass an alertable interaction type when creating a channel', async () => {
+    client.config.userId = 'abc123';
+    client.config.jid = 'myJid';
+    client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice];
+
+    await client['prepareForConnect']();
+
+    const httpArguments = httpSpy.mock.calls[0];
+    expect(httpArguments[0]).toBe('notifications/channels?connectionType=streaming&alertableInteractionTypes=voice');
+  });
+
+  it('should pass additional alertable interaction types rather than a comma-separated list', async () => {
+    client.config.userId = 'abc123';
+    client.config.jid = 'myJid';
+    client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice, 'video' as any];
+
+    await client['prepareForConnect']();
+
+    const httpArguments = httpSpy.mock.calls[0];
+    expect(httpArguments[0]).toBe('notifications/channels?connectionType=streaming&alertableInteractionTypes=voice&alertableInteractionTypes=video');
   });
 });
 
