@@ -85,6 +85,8 @@ export interface IClientConfig {
   appId?: string;
   logLevel?: LogLevel;
   customHeaders?: ICustomHeader; // Genesys internal use only - non-Genesys apps that pass in custom headers will be ignored.
+  /** Genesys internal use only - non-Genesys apps that pass in `alertableInteractionTypes` may experience unexpected behavior */
+  alertableInteractionTypes?: AlertableInteractionTypes[];
   experimentalFeatures?: Record<string, unknown>; // Genesys internal user only - See IClientOptions for more details.
 }
 
