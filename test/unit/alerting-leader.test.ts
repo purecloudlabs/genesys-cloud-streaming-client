@@ -432,7 +432,6 @@ describe('AlertingLeader', () => {
     });
 
     it('should not blow up if there is no response object', async () => {
-      console.log('Hjon: no response');
       const spy = jest.spyOn(utils as any, 'retryPromise').mockReturnValue({ _id: '1', promise: Promise.resolve(), cancel: jest.fn() });
       try {
         const fakeClient = new FakeClient({ apiHost: 'example.com' }) as unknown as Client;
@@ -452,7 +451,6 @@ describe('AlertingLeader', () => {
     });
 
     it('should handle XMLHttpRequest', async () => {
-      console.log('Hjon: xml test');
       const spy = jest.spyOn(utils as any, 'retryPromise').mockReturnValue({ _id: '1', promise: Promise.resolve(), cancel: jest.fn() });
       try {
         const fakeClient = new FakeClient({ apiHost: 'example.com' }) as unknown as Client;
@@ -476,7 +474,6 @@ describe('AlertingLeader', () => {
     });
 
     it('should not blow up if there is no getResponseHeader', async () => {
-      console.log('Hjon: no response');
       const spy = jest.spyOn(utils as any, 'retryPromise').mockReturnValue({ _id: '1', promise: Promise.resolve(), cancel: jest.fn() });
       try {
         const fakeClient = new FakeClient({ apiHost: 'example.com' }) as unknown as Client;

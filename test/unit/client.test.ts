@@ -1324,7 +1324,8 @@ describe('prepareForConnect', () => {
 
   beforeEach(() => {
     client = new Client({
-      host: defaultOptions.host
+      host: defaultOptions.host,
+      experimentalFeatures: { sendAlertableInteractionTypesOnChannelCreation: true }
     });
 
     setConfigSpy = client['connectionManager'].setConfig = jest.fn();
@@ -1439,7 +1440,6 @@ describe('prepareForConnect', () => {
     client.config.userId = 'abc123';
     client.config.jid = 'myJid';
     client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice];
-    client.config.experimentalFeatures = { sendAlertableInteractionTypesOnChannelCreation: true };
 
     await client['prepareForConnect']();
 
@@ -1451,7 +1451,6 @@ describe('prepareForConnect', () => {
     client.config.userId = 'abc123';
     client.config.jid = 'myJid';
     client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice, 'video' as any];
-    client.config.experimentalFeatures = { sendAlertableInteractionTypesOnChannelCreation: true };
 
     await client['prepareForConnect']();
 
@@ -1463,6 +1462,7 @@ describe('prepareForConnect', () => {
     client.config.userId = 'abc123';
     client.config.jid = 'myJid';
     client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice];
+    client.config.experimentalFeatures = undefined;
 
     await client['prepareForConnect']();
     expect(httpSpy.mock.calls[0][0]).toBe('notifications/channels?connectionType=streaming');
