@@ -6,12 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 # [Unreleased](https://github.com/purecloudlabs/genesys-cloud-streaming-client/compare/v20.2.0...HEAD)
 ### Added
+* [STREAM-3132](https://inindca.atlassian.net/browse/STREAM-3132) - Send recording consent on the session accept. Set `recordingConsent` on a session before calling `accept()`; it is added to the JSON-RPC `answer` params and, for Jingle sessions, as an `<x xmlns="orgspan:mediastream" recordingConsent="..."/>` child of the `session-accept`. Messages are unchanged when it is not set. The `RecordingConsent` type is now also exported from the package root.
 * [STREAM-2913](https://inindca.atlassian.net/browse/STREAM-2913) - Add black-box integration tests (`npm run test:it`, run by `npm run test:ci`) and AI agent docs (`AGENTS.md`, `ai/`).
 
 ### Changed
 * [STREAM-2961](https://inindca.atlassian.net/browse/STREAM-2961) - Make one external service discovery request and filter on the results rather than making 2 separate requests for STUN and TURN.
 * [STREAM-2300](https://inindca.atlassian.net/browse/STREAM-2300) - Consolidate refreshing ICE servers in the `connected` event handler to reduce the number of requests we make.
 
+### Removed
+* [STREAM-3132](https://inindca.atlassian.net/browse/STREAM-3132) - Remove recording consent from the video join presence (added in STREAM-2789). `InitRtcSessionOptions.recordingConsent` is removed and the `upgradeMedia` `<x>` element no longer carries a `recordingConsent` attribute; consent is now sent only on the session accept.
 ### Fixed
 * [STREAM-1786](https://inindca.atlassian.net/browse/STREAM-1786) - Catch and log failures (e.g. timeouts) when sending ice candidates and the `session-info: active` message so they no longer surface as unhandled promise rejections.
 
