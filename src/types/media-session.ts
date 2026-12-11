@@ -5,7 +5,7 @@ import { SessionOpts } from 'stanza/jingle/Session';
 import StrictEventEmitter from 'stanza/lib/StrictEventEmitter';
 import { JingleInfo, JingleReason } from 'stanza/protocol';
 import { StatsEvent } from 'webrtc-stats-gatherer';
-import { JsonRpcMessage, SessionTypes, SessionTypesAsStrings } from './interfaces';
+import { JsonRpcMessage, RecordingConsent, SessionTypes, SessionTypesAsStrings } from './interfaces';
 
 export type SessionState = 'pending' | 'active' | 'ended';
 export type ConnectionState = 'starting' | 'new' | 'connecting' | 'connected' | 'interrupted' | 'disconnected' | 'failed' | 'closed';
@@ -64,6 +64,8 @@ export interface IMediaSession extends StrictEventEmitter<EventEmitter, SessionE
   reinvite: boolean;
   meetingId?: string;
   privAnswerMode?: 'Auto';
+  /** Set before `accept()` to send recording consent with the answer. */
+  recordingConsent?: RecordingConsent;
 
   setupStatsGatherer (): void;
   accept (opts?: RTCAnswerOptions): Promise<void>;

@@ -1,7 +1,7 @@
 import { DefinitionOptions, attribute, booleanAttribute, childAttribute, childJSON } from 'stanza/jxt';
 import { NS_CLIENT, NS_JINGLE_RTP_INFO_1 } from 'stanza/Namespaces';
 import { Stanzas } from 'stanza';
-import { GenesysMediaMessage, GenesysWebrtcJsonRpcMessage } from '../types/interfaces';
+import { GenesysMediaMessage, GenesysWebrtcJsonRpcMessage, RecordingConsent } from '../types/interfaces';
 
 const NS_JINGLE_SIGNALING = 'urn:xmpp:jingle-message:0';
 
@@ -98,6 +98,12 @@ declare module 'stanza/protocol' {
   }
 }
 
+// `Jingle` lives in xep0166 and is re-exported from 'stanza/protocol', so augment it at the source.
+declare module 'stanza/protocol/xep0166' {
+  export interface Jingle {
+    mediaConsent?: { recordingConsent?: RecordingConsent };
+  }
+}
 declare module 'stanza' {
   export interface AgentEvents {
     'iq:set:genesysWebrtc': Stanzas.ReceivedIQ & { genesysWebrtc: GenesysWebrtcJsonRpcMessage };
@@ -134,7 +140,6 @@ const upgradeMediaPresenceDefinition: DefinitionOptions = {
   fields: {
     conversationId: attribute('conversationId'),
     sourceCommunicationId: attribute('sourceCommunicationId'),
-    recordingConsent: attribute('recordingConsent'),
     screenShare: childAttribute(null, 'mediastream', 'screenShare'),
     video: childAttribute(null, 'mediastream', 'video'),
     audio: childAttribute(null, 'mediastream', 'audio'),
@@ -145,6 +150,20 @@ const upgradeMediaPresenceDefinition: DefinitionOptions = {
   namespace: 'orgspan:mediastream'
 };
 
+// Recording consent on the jingle session-accept:
+/*
+  <iq ...><jingle xmlns="urn:xmpp:jingle:1" action="session-accept" ...>
+    <x xmlns="orgspan:mediastream" recordingConsent="consented"/>
+  </jingle></iq>
+*/
+const jingleRecordingConsentDefinition: DefinitionOptions = {
+  aliases: ['iq.jingle.mediaConsent'],
+  element: 'x',
+  fields: {
+    recordingConsent: attribute('recordingConsent')
+  },
+  namespace: 'orgspan:mediastream'
+};
 export const definitions = [
   proposeDefinition,
   proceedDefinition,
@@ -154,6 +173,7 @@ export const definitions = [
   screenStartDefinition,
   screenStopDefinition,
   upgradeMediaPresenceDefinition,
+  jingleRecordingConsentDefinition,
   genesysWebrtc,
   mediaMessage
 ];

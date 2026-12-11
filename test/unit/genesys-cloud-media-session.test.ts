@@ -2,6 +2,7 @@ import EventEmitter from "events";
 import Logger, { ILogger } from "genesys-cloud-client-logger";
 import { GenesysCloudMediaSession } from "../../src/types/genesys-cloud-media-session";
 import { IGenesysCloudMediaSessionParams } from "../../src/types/media-session";
+import { RecordingConsent } from "../../src/types/interfaces";
 import { WebrtcExtension } from "../../src/webrtc";
 import { flushPromises } from '../helpers/testing-utils';
 
@@ -466,6 +467,19 @@ describe('accept()', () => {
     expect(sendSpy).toHaveBeenCalledWith({ jsonrpc: '2.0', method: 'answer', params: { sdp: 'blah', sessionId: 'sessionId' }});
   });
 
+  it.each<RecordingConsent>(['consented', 'declined', 'notCollected', 'recordingNotAllowed'])('should include recordingConsent "%s" in the answer params when set', async (consent) => {
+    const session = new GenesysCloudMediaSession(mockWebrtcExtension, config);
+    const sendSpy = jest.spyOn(session as any, 'sendGenesysWebrtc').mockResolvedValue(null);
+    session.recordingConsent = consent;
+    await session.accept();
+    expect(sendSpy).toHaveBeenCalledWith({ jsonrpc: '2.0', method: 'answer', params: { sdp: 'blah', sessionId: 'sessionId', recordingConsent: consent }});
+  });
+  it('should not include recordingConsent in the answer params when not set', async () => {
+    const session = new GenesysCloudMediaSession(mockWebrtcExtension, config);
+    const sendSpy = jest.spyOn(session as any, 'sendGenesysWebrtc').mockResolvedValue(null);
+    await session.accept();
+    expect(sendSpy).toHaveBeenCalledWith({ jsonrpc: '2.0', method: 'answer', params: { sdp: 'blah', sessionId: 'sessionId' }});
+  });
   it('should log an info message with the accept count and state on the first accept', async () => {
     const session = new GenesysCloudMediaSession(mockWebrtcExtension, config);
     jest.spyOn(session as any, 'sendGenesysWebrtc').mockResolvedValue(null);
