@@ -6,7 +6,7 @@ import { ConnectionState, IGenesysCloudMediaSessionParams, IMediaSession, IMedia
 import Logger, { ILogMessageOptions } from 'genesys-cloud-client-logger';
 import { WebrtcExtension } from '../webrtc';
 import { timeoutPromise } from '../utils';
-import { SessionTypes, GenesysSessionTerminateParams, GenesysInfoActiveParams, GenesysWebrtcSdpParams, GenesysWebrtcMuteParams, GenesysWebrtcJsonRpcMessage } from './interfaces';
+import { SessionTypes, GenesysSessionTerminateParams, GenesysInfoActiveParams, GenesysWebrtcSdpParams, GenesysWebrtcMuteParams, GenesysWebrtcJsonRpcMessage, RecordingConsent } from './interfaces';
 
 const loggingOverrides = {
   'Discovered new ICE candidate': { skipMessage: true }
@@ -37,6 +37,7 @@ export class GenesysCloudMediaSession {
   state: SessionState = 'pending';
   connectionState: ConnectionState = 'starting';
   privAnswerMode?: 'Auto';
+  recordingConsent?: RecordingConsent;
   /* Tracks how many times accept() has been called so we can detect and log
    * dual session-accepts (see STREAM-1075). */
   private _acceptCount = 0;
@@ -406,6 +407,9 @@ export class GenesysCloudMediaSession {
       sdp: answer.sdp!,
       sessionId: this.id
     };
+    if (this.recordingConsent != null) {
+      params.recordingConsent = this.recordingConsent;
+    }
 
     // Do not log the SDP payload to avoid logging sensitive information.
     this.logger.info('sending sdp answer', { sessionId: this.id, conversationId: this.conversationId });
