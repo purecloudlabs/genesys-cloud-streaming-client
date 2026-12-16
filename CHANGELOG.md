@@ -4,7 +4,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-# [Unreleased](https://github.com/purecloudlabs/genesys-cloud-streaming-client/compare/v20.2.0...HEAD)
+# [Unreleased](https://github.com/purecloudlabs/genesys-cloud-streaming-client/compare/v20.3.0...HEAD)
+
+# [v20.3.0](https://github.com/purecloudlabs/genesys-cloud-streaming-client/compare/v20.2.0...v20.3.0)
 ### Added
 * [STREAM-3132](https://inindca.atlassian.net/browse/STREAM-3132) - Send recording consent on the session accept. Set `recordingConsent` on a session before calling `accept()`; it is added to the JSON-RPC `answer` params and, for Jingle sessions, as an `<x xmlns="orgspan:mediastream" recordingConsent="..."/>` child of the `session-accept`. Messages are unchanged when it is not set. The `RecordingConsent` type is now also exported from the package root.
 * [STREAM-2913](https://inindca.atlassian.net/browse/STREAM-2913) - Add black-box integration tests (`npm run test:it`, run by `npm run test:ci`) and AI agent docs (`AGENTS.md`, `ai/`).
