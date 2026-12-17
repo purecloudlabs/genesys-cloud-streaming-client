@@ -6,7 +6,7 @@ import { ActionCallback } from 'stanza/jingle/Session';
 import { JingleIce, JingleReason } from 'stanza/protocol';
 import StatsGatherer from 'webrtc-stats-gatherer';
 import { IMediaSession, IStanzaMediaSessionParams } from './media-session';
-import { SessionTypes } from './interfaces';
+import { RecordingConsent, SessionTypes } from './interfaces';
 import { Jingle } from 'stanza/protocol/xep0166';
 import Logger from 'genesys-cloud-client-logger';
 import { trim } from 'lodash';
@@ -56,6 +56,7 @@ export class StanzaMediaSession extends MediaSession implements IMediaSession {
   dataChannel?: RTCDataChannel;
   reinvite = false;
   privAnswerMode?: 'Auto';
+  recordingConsent?: RecordingConsent;
 
   constructor (params: IStanzaMediaSessionParams) {
     super(params.options);
@@ -145,6 +146,13 @@ export class StanzaMediaSession extends MediaSession implements IMediaSession {
     }
 
     this.logger[level](message, details);
+  }
+
+  send (action: JingleAction | string, data: Partial<Jingle> = {}) {
+    if (action === JingleAction.SessionAccept && this.recordingConsent != null) {
+      data = { ...data, mediaConsent: { recordingConsent: this.recordingConsent } };
+    }
+    return super.send(action as JingleAction, data);
   }
 
   async end (reason: JingleReasonCondition | JingleReason = 'success', silent = false) {

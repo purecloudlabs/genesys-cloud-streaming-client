@@ -11,7 +11,7 @@ import OfflineError from '../../src/types/offline-error';
 import EventEmitter from 'events';
 import { NamedAgent } from '../../src/types/named-agent';
 import { flushPromises } from '../helpers/testing-utils';
-import { SCConnectionData, StreamingClientErrorTypes, StreamingClientError } from '../../src';
+import { SCConnectionData, StreamingClientErrorTypes, StreamingClientError, AlertableInteractionTypes } from '../../src';
 import { Ping } from '../../src/ping';
 import { ServerMonitor } from '../../src/server-monitor';
 import UserCancelledError from '../../src/types/user-cancelled-error';
@@ -1324,7 +1324,8 @@ describe('prepareForConnect', () => {
 
   beforeEach(() => {
     client = new Client({
-      host: defaultOptions.host
+      host: defaultOptions.host,
+      experimentalFeatures: { sendAlertableInteractionTypesOnChannelCreation: true }
     });
 
     setConfigSpy = client['connectionManager'].setConfig = jest.fn();
@@ -1358,6 +1359,17 @@ describe('prepareForConnect', () => {
     await client['prepareForConnect']();
     expect(setConfigSpy).not.toHaveBeenCalled();
     expect(httpSpy).not.toHaveBeenCalled();
+  });
+
+  it('should set hardReconnectRequired if max channel reuses are hit', async () => {
+    client.hardReconnectRequired = false;
+    client['channelReuses'] = 11;
+
+    await client['prepareForConnect']();
+    expect(setConfigSpy).toHaveBeenCalled();
+    expect(httpSpy).toHaveBeenCalled();
+    expect(client['channelReuses']).toEqual(0);
+    expect(client.hardReconnectRequired).toBeFalsy();
   });
 
   it('should fetch jid if not present in config', async () => {
@@ -1416,15 +1428,55 @@ describe('prepareForConnect', () => {
     expect(setConfigSpy).toHaveBeenCalled();
   });
 
-  it('should set hardReconnectRequired if max channel reuses are hit', async () => {
-    client.hardReconnectRequired = false;
-    client['channelReuses'] = 11;
+  it('should use a connection type of "streaming" for XMPP', async () => {
+    client.config.userId = 'abc123';
+    client.config.jid = 'myJid';
 
     await client['prepareForConnect']();
-    expect(setConfigSpy).toHaveBeenCalled();
-    expect(httpSpy).toHaveBeenCalled();
-    expect(client['channelReuses']).toEqual(0);
-    expect(client.hardReconnectRequired).toBeFalsy();
+    expect(httpSpy).toHaveBeenCalledWith('notifications/channels?connectionType=streaming', expect.anything());
+  });
+
+  it('should pass an alertable interaction type when creating a channel', async () => {
+    client.config.userId = 'abc123';
+    client.config.jid = 'myJid';
+    client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice];
+
+    await client['prepareForConnect']();
+
+    const httpArguments = httpSpy.mock.calls[0];
+    expect(httpArguments[0]).toBe('notifications/channels?connectionType=streaming&alertableInteractions=voice');
+  });
+
+  it('should pass additional alertable interaction types rather than a comma-separated list', async () => {
+    client.config.userId = 'abc123';
+    client.config.jid = 'myJid';
+    client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice, 'video' as any];
+
+    await client['prepareForConnect']();
+
+    const httpArguments = httpSpy.mock.calls[0];
+    expect(httpArguments[0]).toBe('notifications/channels?connectionType=streaming&alertableInteractions=voice&alertableInteractions=video');
+  });
+
+  it('should not pass alertable interaction types when the experimental feature is not enabled', async () => {
+    client.config.userId = 'abc123';
+    client.config.jid = 'myJid';
+    client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice];
+    client.config.experimentalFeatures = undefined;
+
+    await client['prepareForConnect']();
+    expect(httpSpy.mock.calls[0][0]).toBe('notifications/channels?connectionType=streaming');
+  });
+
+  it('should not pass alertable interaction types when the experimental feature is false', async () => {
+    client.config.userId = 'abc123';
+    client.config.jid = 'myJid';
+    client.config.alertableInteractionTypes = [AlertableInteractionTypes.voice];
+    client.config.experimentalFeatures = { sendAlertableInteractionTypesOnChannelCreation: false };
+
+    await client['prepareForConnect']();
+
+    expect(httpSpy.mock.calls[0][0]).toBe('notifications/channels?connectionType=streaming');
   });
 });
 
@@ -1863,7 +1915,7 @@ describe('JID maintenance', () => {
         if (path === 'users/me') {
           return Promise.resolve({ data: { id: 'abc123', chat: { jabberId: 'test-jid' } } });
         }
-        if (path === 'notifications/channels?connectionType=streaming') {
+        if (path.startsWith('notifications/channels')) {
           return Promise.resolve({ data: { id: 'test-channel' } });
         }
         return Promise.reject(new Error('Unexpected path'));
@@ -1909,7 +1961,7 @@ describe('JID maintenance', () => {
         if (path === 'users/me') {
           return Promise.resolve({ data: { id: 'abc123', chat: { jabberId: 'test-jid' } } });
         }
-        if (path === 'notifications/channels?connectionType=streaming') {
+        if (path.startsWith('notifications/channels')) {
           return Promise.resolve({ data: { id: 'test-channel' } });
         }
         return Promise.reject(new Error('Unexpected path'));

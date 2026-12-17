@@ -56,6 +56,10 @@ Get the underlying Jingle `SessionManager` instance, if available.
 `client.webrtcSessions.getAllSessions(): IMediaSession[]`
 Get all active media sessions.
 
+## Recording Consent
+
+Set `session.recordingConsent` before calling `session.accept()` to send the customer's recording consent with the answer. Allowed values (`RecordingConsent`): `consented`, `declined`, `notCollected`, `recordingNotAllowed`. If it is not set, the answer is sent unchanged.
+
 ## Session Types
 
 The following session types are supported:

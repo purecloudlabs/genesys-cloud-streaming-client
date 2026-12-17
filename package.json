@@ -1,6 +1,6 @@
 {
   "name": "genesys-cloud-streaming-client",
-  "version": "20.2.0",
+  "version": "20.3.0",
   "description": "client for the Genesys Cloud Streaming APIs (websocket/xmpp interface)",
   "repository": "https:github.com/purecloudlabs/genesys-cloud-streaming-client",
   "license": "MIT",
@@ -27,7 +27,9 @@
     "compile:rollup": "rollup -c rollup.config.js",
     "compile:webpack": "webpack --mode production",
     "test": "npm run lint && npm run test:unit",
+    "test:ci": "npm run test && npm run test:it",
     "test:unit": "jest --runInBand",
+    "test:it": "jest --config jest.it.config.js --runInBand",
     "test:watch": "jest --watch --runInBand --collectCoverage=false",
     "lint": "eslint src --ext .ts",
     "lint:fix": "eslint src --ext .ts --fix",

@@ -2,6 +2,9 @@ import { StanzaMediaSession } from '../../src/types/stanza-media-session';
 import { JingleAction, JINGLE_INFO_ACTIVE } from 'stanza/Constants';
 import { EventEmitter } from 'events';
 import { ICESession } from 'stanza/jingle';
+import { createClient } from 'stanza';
+import { definitions } from '../../src/stanza-definitions/webrtc-signaling';
+import { RecordingConsent } from '../../src/types/interfaces';
 
 class FakePeerConnection extends EventTarget {
   iceConnectionState = 'new';
@@ -36,6 +39,51 @@ describe('StanzaMediaSession', () => {
       } as any);
 
       expect(session['statsGatherer']).toBeFalsy();
+    });
+  });
+
+  describe('send', () => {
+    function createSession () {
+      const parent = new FakeParent();
+      const session = new StanzaMediaSession({
+        options: { parent } as any,
+        sessionType: 'softphone',
+        logger: console,
+        allowIPv6: false
+      } as any);
+      return { parent, session };
+    }
+    it.each<RecordingConsent>(['consented', 'declined', 'notCollected', 'recordingNotAllowed'])('should add mediaConsent "%s" to session-accept when set', (consent) => {
+      const { parent, session } = createSession();
+      session.recordingConsent = consent;
+      session.send(JingleAction.SessionAccept, { contents: [] });
+      expect(parent.signal).toHaveBeenCalledWith(session, expect.objectContaining({
+        jingle: expect.objectContaining({
+          action: 'session-accept',
+          contents: [],
+          mediaConsent: { recordingConsent: consent }
+        })
+      }));
+    });
+    it('should not add mediaConsent to session-accept when not set', () => {
+      const { parent, session } = createSession();
+      session.send(JingleAction.SessionAccept, { contents: [] });
+      expect(parent.signal.mock.calls[0][1].jingle).toEqual({ action: 'session-accept', sid: session.sid, contents: [] });
+    });
+    it('should serialize recordingConsent as an x child of the session-accept jingle element', () => {
+      const stanza = createClient({});
+      stanza.stanzas.define(definitions);
+      const { parent, session } = createSession();
+      session.recordingConsent = 'consented';
+      session.send(JingleAction.SessionAccept, { contents: [] });
+      const xml = stanza.stanzas.export('iq', parent.signal.mock.calls[0][1])!.toString();
+      expect(xml).toContain(`<jingle xmlns="urn:xmpp:jingle:1" sid="${session.sid}" action="session-accept"><x xmlns="orgspan:mediastream" recordingConsent="consented"/></jingle>`);
+    });
+    it('should not add mediaConsent to other actions', () => {
+      const { parent, session } = createSession();
+      session.recordingConsent = 'consented';
+      session.send(JingleAction.SessionInfo, { info: { infoType: JINGLE_INFO_ACTIVE } });
+      expect(parent.signal.mock.calls[0][1].jingle).not.toHaveProperty('mediaConsent');
     });
   });
 

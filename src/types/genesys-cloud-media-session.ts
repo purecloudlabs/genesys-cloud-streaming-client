@@ -6,7 +6,7 @@ import { ConnectionState, IGenesysCloudMediaSessionParams, IMediaSession, IMedia
 import Logger, { ILogMessageOptions } from 'genesys-cloud-client-logger';
 import { WebrtcExtension } from '../webrtc';
 import { timeoutPromise } from '../utils';
-import { SessionTypes, GenesysSessionTerminateParams, GenesysInfoActiveParams, GenesysWebrtcSdpParams, GenesysWebrtcMuteParams, GenesysWebrtcJsonRpcMessage } from './interfaces';
+import { SessionTypes, GenesysSessionTerminateParams, GenesysInfoActiveParams, GenesysWebrtcSdpParams, GenesysWebrtcMuteParams, GenesysWebrtcJsonRpcMessage, RecordingConsent } from './interfaces';
 
 const loggingOverrides = {
   'Discovered new ICE candidate': { skipMessage: true }
@@ -37,6 +37,7 @@ export class GenesysCloudMediaSession {
   state: SessionState = 'pending';
   connectionState: ConnectionState = 'starting';
   privAnswerMode?: 'Auto';
+  recordingConsent?: RecordingConsent;
   /* Tracks how many times accept() has been called so we can detect and log
    * dual session-accepts (see STREAM-1075). */
   private _acceptCount = 0;
@@ -194,11 +195,15 @@ export class GenesysCloudMediaSession {
         status: 'active'
       };
 
-      await this.sendGenesysWebrtc({
-        jsonrpc: '2.0',
-        params,
-        method: 'info'
-      });
+      try {
+        await this.sendGenesysWebrtc({
+          jsonrpc: '2.0',
+          params,
+          method: 'info'
+        });
+      } catch (error) {
+        this.log('warn', 'Failed to send session-info: active', { error });
+      }
 
       this._setupDataChannel();
     } else if (iceState === 'failed') {
@@ -263,7 +268,7 @@ export class GenesysCloudMediaSession {
   }
 
   // this is for ice candidates we harvest for ourself
-  protected onIceCandidate (e: RTCPeerConnectionIceEvent) {
+  protected async onIceCandidate (e: RTCPeerConnectionIceEvent) {
     const candidateString = e.candidate?.candidate;
     const sdpMid = e.candidate?.sdpMid;
     let sdpStr: string;
@@ -297,14 +302,18 @@ export class GenesysCloudMediaSession {
       this.emit('endOfCandidates');
     }
 
-    return this.sendGenesysWebrtc({
-      jsonrpc: '2.0',
-      method: 'iceCandidate',
-      params: {
-        sessionId: this.id,
-        sdp: sdpStr
-      }
-    });
+    try {
+      await this.sendGenesysWebrtc({
+        jsonrpc: '2.0',
+        method: 'iceCandidate',
+        params: {
+          sessionId: this.id,
+          sdp: sdpStr
+        }
+      });
+    } catch (error) {
+      this.log('warn', 'Failed to send ice candidate to peer', { error });
+    }
   }
 
   onSessionTerminate (reason?: JingleReasonCondition) {
@@ -398,6 +407,9 @@ export class GenesysCloudMediaSession {
       sdp: answer.sdp!,
       sessionId: this.id
     };
+    if (this.recordingConsent != null) {
+      params.recordingConsent = this.recordingConsent;
+    }
 
     // Do not log the SDP payload to avoid logging sensitive information.
     this.logger.info('sending sdp answer', { sessionId: this.id, conversationId: this.conversationId });

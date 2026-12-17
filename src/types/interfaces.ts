@@ -85,6 +85,8 @@ export interface IClientConfig {
   appId?: string;
   logLevel?: LogLevel;
   customHeaders?: ICustomHeader; // Genesys internal use only - non-Genesys apps that pass in custom headers will be ignored.
+  /** Genesys internal use only - non-Genesys apps that pass in `alertableInteractionTypes` may experience unexpected behavior */
+  alertableInteractionTypes?: AlertableInteractionTypes[];
   experimentalFeatures?: Record<string, unknown>; // Genesys internal user only - See IClientOptions for more details.
 }
 
@@ -221,8 +223,16 @@ export interface StreamingSubscriptionErrorDetails {
   missingPermissions?: string[];
 }
 
+/**
+ * Recording consent sent on the session accept (JSON-RPC `answer` / Jingle
+ * `session-accept`). Transported as-is from the SDK.
+ *
+ * Wire values are contractual and case-sensitive; keep in sync with the
+ * `RecordingConsent` enum in videobridge-babbler (orgspan:mediastream).
+ */
+export type RecordingConsent = 'consented' | 'declined' | 'notCollected' | 'recordingNotAllowed';
 export type GenesysWebrtcBaseParams = { sessionId: string };
-export type GenesysWebrtcSdpParams = GenesysWebrtcBaseParams & { sdp: string; };
+export type GenesysWebrtcSdpParams = GenesysWebrtcBaseParams & { sdp: string; recordingConsent?: RecordingConsent; };
 export type GenesysWebrtcOfferParams = GenesysWebrtcSdpParams & {
   conversationId: string;
   reinvite?: boolean;

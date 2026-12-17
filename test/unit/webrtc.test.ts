@@ -5,7 +5,7 @@ import { SessionOpts } from 'stanza/jingle/Session';
 import { EventEmitter } from 'events';
 import browserama from 'browserama';
 
-import { WebrtcExtension, RecordingConsent } from '../../src/webrtc';
+import { WebrtcExtension } from '../../src/webrtc';
 import * as utils from '../../src/utils';
 import * as statsFormatter from '../../src/stats-formatter';
 import { HttpClient } from '../../src/http-client';
@@ -881,85 +881,6 @@ describe('initiateRtcSession', () => {
     }));
   });
 
-  it.each<RecordingConsent>([
-    'consented',
-    'declined',
-    'notCollected',
-    'recordingNotAllowed'
-  ])('should send recordingConsent "%s" on the media presence when supplied', async (recordingConsent) => {
-    const opts = {
-      jid: 'room@conference.test.com',
-      mediaPurpose: SessionTypes.collaborateVideo,
-      conversationId: 'test-conversation',
-      sourceCommunicationId: 'test-source',
-      recordingConsent
-    };
-
-    const sendSpy = jest.spyOn(stanzaInstance, 'send');
-
-    await webrtc.initiateRtcSession(opts);
-
-    expect(sendSpy).toHaveBeenCalledWith('presence', expect.objectContaining({
-      media: expect.objectContaining({
-        recordingConsent
-      })
-    }));
-  });
-
-  it('should send recordingConsent on non-video conference joins (listener)', async () => {
-    // consent attaches to every @conference join, not just collaborateVideo
-    const opts = {
-      jid: 'room@conference.test.com',
-      conversationId: 'test-conversation',
-      sourceCommunicationId: 'test-source',
-      recordingConsent: 'consented' as RecordingConsent
-    };
-
-    const sendSpy = jest.spyOn(stanzaInstance, 'send');
-
-    await webrtc.initiateRtcSession(opts);
-
-    expect(sendSpy).toHaveBeenCalledWith('presence', expect.objectContaining({
-      media: expect.objectContaining({
-        recordingConsent: 'consented',
-        listener: true
-      })
-    }));
-  });
-
-  it('should not include recordingConsent on the media presence when not supplied', async () => {
-    const opts = {
-      jid: 'room@conference.test.com',
-      mediaPurpose: SessionTypes.collaborateVideo,
-      conversationId: 'test-conversation',
-      sourceCommunicationId: 'test-source'
-    };
-
-    const sendSpy = jest.spyOn(stanzaInstance, 'send');
-
-    await webrtc.initiateRtcSession(opts);
-
-    const presenceCall = sendSpy.mock.calls.find(([type]) => type === 'presence');
-    expect(presenceCall).toBeDefined();
-    expect((presenceCall![1] as any).media).not.toHaveProperty('recordingConsent');
-  });
-
-  it('should not include recordingConsent on a non-video conference join when not supplied', async () => {
-    const opts = {
-      jid: 'room@conference.test.com',
-      conversationId: 'test-conversation',
-      sourceCommunicationId: 'test-source'
-    };
-
-    const sendSpy = jest.spyOn(stanzaInstance, 'send');
-
-    await webrtc.initiateRtcSession(opts);
-
-    const presenceCall = sendSpy.mock.calls.find(([type]) => type === 'presence');
-    expect(presenceCall).toBeDefined();
-    expect((presenceCall![1] as any).media).not.toHaveProperty('recordingConsent');
-  });
-
   it('should handle when stream and params are provided', async () => {
     const client = new Client({});
     const webrtc = new WebrtcExtension(client as any, {} as any);
@@ -1353,27 +1274,21 @@ describe('refreshIceServers', () => {
   it('should set jingle iceServers', async () => {
     const client = new Client({});
     const webrtc = new WebrtcExtension(client as any, {} as any);
-
+    const iceTransportPolicySpy = jest.spyOn(webrtc, 'setIceTransportPolicy');
     const fakeStanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
-
-    const spy = jest.spyOn(webrtc, 'setIceTransportPolicy');
     jest.spyOn(fakeStanza, 'getServices')
       .mockResolvedValueOnce({
         services: [
           { type: 'turn', host: 'turn.server.com' },
           { port: 123, type: 'turn', host: 'turn.server.com', username: 'user1', password: 'pass1' },
-          { port: 456, type: 'turn', host: 'turn.server.com', username: 'user2', password: 'pass2', transport: 'tcp' }
-        ]
-      } as any)
-      .mockResolvedValueOnce({
-        services: [
+          { port: 456, type: 'turn', host: 'turn.server.com', username: 'user2', password: 'pass2', transport: 'tcp' },
           { port: 234, type: 'stun', host: 'turn.server.com' }
         ]
       } as any);
 
     await webrtc.refreshIceServers();
-    expect(spy).toHaveBeenCalledWith('all', fakeStanza);
 
+    expect(iceTransportPolicySpy).toHaveBeenCalledWith('all', fakeStanza);
     expect(fakeStanza.jingle.iceServers).toEqual([
       { type: 'turn', urls: 'turn:turn.server.com' },
       { type: 'turn', urls: 'turn:turn.server.com:123', username: 'user1', credential: 'pass1' },
@@ -1382,31 +1297,50 @@ describe('refreshIceServers', () => {
     ]);
   });
 
-  it('should set iceTransportPolicy to relay', async () => {
+  it('should set iceTransportPolicy to relay when no stun servers are returned', async () => {
     const client = new Client({});
     const webrtc = new WebrtcExtension(client as any, {} as any);
-    const spy = jest.spyOn(webrtc, 'setIceTransportPolicy');
+    const iceTransportPolicySpy = jest.spyOn(webrtc, 'setIceTransportPolicy');
     const fakeStanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
-
     jest.spyOn(fakeStanza, 'getServices')
-      .mockReturnValueOnce({
+      .mockResolvedValueOnce({
         services: [
           { type: 'turn', host: 'turn.server.com' },
           { port: 123, type: 'turn', host: 'turn.server.com', username: 'user1', password: 'pass1' },
           { port: 456, type: 'turn', host: 'turn.server.com', username: 'user2', password: 'pass2', transport: 'tcp' }
         ]
-      } as any)
-      .mockReturnValueOnce({
-        services: []
       } as any);
 
     await webrtc.refreshIceServers();
 
-    expect(spy).toHaveBeenCalledWith('relay', fakeStanza);
+    expect(iceTransportPolicySpy).toHaveBeenCalledWith('relay', fakeStanza);
     expect(fakeStanza.jingle.iceServers).toEqual([
       { type: 'turn', urls: 'turn:turn.server.com' },
       { type: 'turn', urls: 'turn:turn.server.com:123', username: 'user1', credential: 'pass1' },
       { type: 'turn', urls: 'turn:turn.server.com:456?transport=tcp', username: 'user2', credential: 'pass2' },
+    ]);
+  });
+
+  it('should ignore other services', async () => {
+    const client = new Client({});
+    const webrtc = new WebrtcExtension(client as any, {} as any);
+    const iceTransportPolicySpy = jest.spyOn(webrtc, 'setIceTransportPolicy');
+    const fakeStanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
+    jest.spyOn(fakeStanza, 'getServices')
+      .mockResolvedValueOnce({
+        services: [
+          { port: 123, type: 'turn', host: 'turn.server.com', username: 'user1', password: 'pass1' },
+          { port: 234, type: 'stun', host: 'turn.server.com' },
+          { port: 3478, type: 'sfu', host: 'videobridge.server.com' }
+        ]
+      } as any);
+
+    await webrtc.refreshIceServers();
+
+    expect(iceTransportPolicySpy).toHaveBeenCalledWith('all', fakeStanza);
+    expect(fakeStanza.jingle.iceServers).toEqual([
+      { type: 'turn', urls: 'turn:turn.server.com:123', username: 'user1', credential: 'pass1' },
+      { type: 'stun', urls: 'stun:turn.server.com:234' }
     ]);
   });
 
@@ -1419,17 +1353,12 @@ describe('refreshIceServers', () => {
     jest.spyOn(fakeStanza, 'getServices')
       /* signifies the first call */
       .mockRejectedValueOnce(new Error('Failed to fetch servers'))
-      .mockRejectedValueOnce(new Error('Failed to fetch servers'))
       /* signifies the second call */
-      .mockReturnValueOnce({
+      .mockResolvedValueOnce({
         services: [
           { type: 'turn', host: 'turn.server.com' },
           { port: 123, type: 'turn', host: 'turn.server.com', username: 'user1', password: 'pass1' },
-          { port: 456, type: 'turn', host: 'turn.server.com', username: 'user2', password: 'pass2', transport: 'tcp' }
-        ]
-      } as any)
-      .mockReturnValueOnce({
-        services: [
+          { port: 456, type: 'turn', host: 'turn.server.com', username: 'user2', password: 'pass2', transport: 'tcp' },
           { port: 234, type: 'stun', host: 'turn.server.com' }
         ]
       } as any);
@@ -1457,7 +1386,7 @@ describe('refreshIceServers', () => {
       await webrtc.refreshIceServers();
       fail('should have not been able to fetch ice servers');
     } catch (error) {
-      expect(spy).toHaveBeenCalledTimes(3 * 2); // 3 times total but each call calls `getServices` twice
+      expect(spy).toHaveBeenCalledTimes(3);
       /* resets state */
       expect(webrtc['discoRetries']).toBe(0);
       expect(webrtc['refreshIceServersRetryPromise']).toBe(undefined);
@@ -1477,7 +1406,7 @@ describe('refreshIceServers', () => {
 
     const promise = webrtc.refreshIceServers();
 
-    expect(spy).toHaveBeenCalledTimes(1 * 2);
+    expect(spy).toHaveBeenCalledTimes(1);
 
     /* I don't know why these timers & flushes have to work this way... but it is the only combo that works */
     jest.advanceTimersByTime(15000);
@@ -1486,10 +1415,10 @@ describe('refreshIceServers', () => {
     jest.advanceTimersByTime(15000);
     await flush();
 
-    expect(spy).toHaveBeenCalledTimes(2 * 2);
+    expect(spy).toHaveBeenCalledTimes(2);
 
     jest.advanceTimersByTime(15000);
-    expect(spy).toHaveBeenCalledTimes(3 * 2);
+    expect(spy).toHaveBeenCalledTimes(3);
 
     try {
       await promise;
@@ -1879,19 +1808,29 @@ describe('configureStanzaIceServers', () => {
   let client: Client;
   let webrtc: WebrtcExtension;
   let stanza: NamedAgent;
-  let refreshSpy: jest.Mock;
 
   beforeEach(() => {
     client = new Client({});
     webrtc = new WebrtcExtension(client as any, {} as any);
     stanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
-    refreshSpy = webrtc._refreshIceServers = jest.fn();
   });
 
-  it('should fetch the ice servers', async () => {
-    refreshSpy.mockResolvedValue(null);
+  it('should clear the ICE servers config in Stanza', () => {
+    stanza.jingle.config.iceServers = [{ urls: 'turn:turn.server.com' }];
+
     webrtc['configureStanzaIceServers'](stanza);
-    expect(refreshSpy).toHaveBeenCalled();
+
+    expect(stanza.jingle.config.iceServers.length).toBe(0);
+  });
+
+  it('should clear both our ICE servers and those in Stanza', () => {
+    webrtc['iceServers'] = [{ urls: 'turn:turn.server.com' }];
+    stanza.jingle.iceServers = [{ urls: 'turn:turn.server.com' }];
+
+    webrtc['configureStanzaIceServers'](stanza);
+
+    expect(webrtc['iceServers'].length).toBe(0);
+    expect(stanza.jingle.iceServers.length).toBe(0);
   });
 });
 
@@ -1914,16 +1853,6 @@ describe('handleStanzaInstanceChange', () => {
 
     await webrtc.handleStanzaInstanceChange(stanza);
     expect(changeSpy).toHaveBeenCalledWith(stanza);
-  });
-
-  it('should clear the ice timer', async () => {
-    webrtc['refreshIceServersTimer'] = 123 as any;
-
-    const spy = jest.spyOn(window, 'clearInterval');
-
-    await webrtc.handleStanzaInstanceChange(stanza);
-
-    expect(spy).toHaveBeenCalledWith(123);
   });
 
   it('should set existing sessions on the new Stanza instance', async () => {

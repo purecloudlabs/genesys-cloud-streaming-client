@@ -2,6 +2,7 @@ import EventEmitter from "events";
 import Logger, { ILogger } from "genesys-cloud-client-logger";
 import { GenesysCloudMediaSession } from "../../src/types/genesys-cloud-media-session";
 import { IGenesysCloudMediaSessionParams } from "../../src/types/media-session";
+import { RecordingConsent } from "../../src/types/interfaces";
 import { WebrtcExtension } from "../../src/webrtc";
 import { flushPromises } from '../helpers/testing-utils';
 
@@ -149,6 +150,23 @@ describe('peerConnection event listeners', () => {
       });
     });
 
+    it('should log and not reject when sending the candidate fails', async () => {
+      const event = {
+        candidate: {
+          candidate: 'something udp somethingelse 192.168.1.5 typ host',
+          sdpMid: '0',
+          protocol: 'udp'
+        }
+      };
+
+      createSession();
+      const error = { condition: 'timeout' };
+      sendSpy.mockRejectedValue(error);
+
+      await expect(session['onIceCandidate'](event as RTCPeerConnectionIceEvent)).resolves.toBeUndefined();
+      expect(logSpy).toHaveBeenCalledWith('warn', 'Failed to send ice candidate to peer', { error });
+    });
+
     it('should emit endOfCandidates and send message', async () => {
       const event = {
         candidate: null
@@ -198,6 +216,21 @@ describe('peerConnection event listeners', () => {
       const spy = session['sendGenesysWebrtc'] = jest.fn();
       session['onIceStateChange']();
       expect(spy).toHaveBeenCalledWith({ jsonrpc: '2.0', method: 'info', params: { sessionId: 'sessionId', status: 'active' }});
+    });
+
+    it('connected - should log, not reject, and still set up the data channel when the send fails', async () => {
+      const session = new GenesysCloudMediaSession(mockWebrtcExtension, config);
+      (session.peerConnection as any).iceConnectionState = 'connected';
+      (session.peerConnection as any).signalingState = 'stable';
+
+      const error = { condition: 'timeout' };
+      session['sendGenesysWebrtc'] = jest.fn().mockRejectedValue(error);
+      const logSpy = session['log'] = jest.fn();
+      const dataChannelSpy = session['_setupDataChannel'] = jest.fn();
+
+      await expect(session['onIceStateChange']()).resolves.toBeUndefined();
+      expect(logSpy).toHaveBeenCalledWith('warn', 'Failed to send session-info: active', { error });
+      expect(dataChannelSpy).toHaveBeenCalled();
     });
 
     it('failed - should log message', async () => {
@@ -434,6 +467,19 @@ describe('accept()', () => {
     expect(sendSpy).toHaveBeenCalledWith({ jsonrpc: '2.0', method: 'answer', params: { sdp: 'blah', sessionId: 'sessionId' }});
   });
 
+  it.each<RecordingConsent>(['consented', 'declined', 'notCollected', 'recordingNotAllowed'])('should include recordingConsent "%s" in the answer params when set', async (consent) => {
+    const session = new GenesysCloudMediaSession(mockWebrtcExtension, config);
+    const sendSpy = jest.spyOn(session as any, 'sendGenesysWebrtc').mockResolvedValue(null);
+    session.recordingConsent = consent;
+    await session.accept();
+    expect(sendSpy).toHaveBeenCalledWith({ jsonrpc: '2.0', method: 'answer', params: { sdp: 'blah', sessionId: 'sessionId', recordingConsent: consent }});
+  });
+  it('should not include recordingConsent in the answer params when not set', async () => {
+    const session = new GenesysCloudMediaSession(mockWebrtcExtension, config);
+    const sendSpy = jest.spyOn(session as any, 'sendGenesysWebrtc').mockResolvedValue(null);
+    await session.accept();
+    expect(sendSpy).toHaveBeenCalledWith({ jsonrpc: '2.0', method: 'answer', params: { sdp: 'blah', sessionId: 'sessionId' }});
+  });
   it('should log an info message with the accept count and state on the first accept', async () => {
     const session = new GenesysCloudMediaSession(mockWebrtcExtension, config);
     jest.spyOn(session as any, 'sendGenesysWebrtc').mockResolvedValue(null);
