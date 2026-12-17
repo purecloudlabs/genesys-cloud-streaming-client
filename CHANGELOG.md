@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 * [STREAM-2961](https://inindca.atlassian.net/browse/STREAM-2961) - Make one external service discovery request and filter on the results rather than making 2 separate requests for STUN and TURN.
 * [STREAM-2300](https://inindca.atlassian.net/browse/STREAM-2300) - Consolidate refreshing ICE servers in the `connected` event handler to reduce the number of requests we make.
+* [STREAM-3195](https://inindca.atlassian.net/browse/STREAM-3195) - Bump `axios` to v1.22.0 and `ws` to v8.23.0 to address Snyk findings. Also update `ws` in transitive dev dependencies.
 
 ### Removed
 * [STREAM-3132](https://inindca.atlassian.net/browse/STREAM-3132) - Remove recording consent from the video join presence (added in STREAM-2789). `InitRtcSessionOptions.recordingConsent` is removed and the `upgradeMedia` `<x>` element no longer carries a `recordingConsent` attribute; consent is now sent only on the session accept.
