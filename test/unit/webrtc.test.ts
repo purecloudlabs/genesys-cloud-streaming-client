@@ -1272,7 +1272,7 @@ describe('cancelRtcSession', () => {
 
 describe('refreshIceServers', () => {
   it('should set jingle iceServers', async () => {
-    const client = new Client({});
+    const client = new Client({ experimentalFeatures: { unifiedExternalServicesRequest: true } });
     const webrtc = new WebrtcExtension(client as any, {} as any);
     const iceTransportPolicySpy = jest.spyOn(webrtc, 'setIceTransportPolicy');
     const fakeStanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
@@ -1298,7 +1298,7 @@ describe('refreshIceServers', () => {
   });
 
   it('should set iceTransportPolicy to relay when no stun servers are returned', async () => {
-    const client = new Client({});
+    const client = new Client({ experimentalFeatures: { unifiedExternalServicesRequest: true } });
     const webrtc = new WebrtcExtension(client as any, {} as any);
     const iceTransportPolicySpy = jest.spyOn(webrtc, 'setIceTransportPolicy');
     const fakeStanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
@@ -1322,7 +1322,7 @@ describe('refreshIceServers', () => {
   });
 
   it('should ignore other services', async () => {
-    const client = new Client({});
+    const client = new Client({ experimentalFeatures: { unifiedExternalServicesRequest: true } });
     const webrtc = new WebrtcExtension(client as any, {} as any);
     const iceTransportPolicySpy = jest.spyOn(webrtc, 'setIceTransportPolicy');
     const fakeStanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
@@ -1345,7 +1345,7 @@ describe('refreshIceServers', () => {
   });
 
   it('should retry if getting the servers fails', async () => {
-    const client = new Client({});
+    const client = new Client({ experimentalFeatures: { unifiedExternalServicesRequest: true } });
     const webrtc = new WebrtcExtension(client as any, {} as any);
     const fakeStanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
 
@@ -1374,7 +1374,7 @@ describe('refreshIceServers', () => {
   });
 
   it('should try 3 times and then fail', async () => {
-    const client = new Client({});
+    const client = new Client({ experimentalFeatures: { unifiedExternalServicesRequest: true } });
     const webrtc = new WebrtcExtension(client as any, {} as any);
     const fakeStanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
 
@@ -1396,7 +1396,7 @@ describe('refreshIceServers', () => {
   it('should timeout after 15 seconds', async () => {
     jest.useFakeTimers();
 
-    const client = new Client({});
+    const client = new Client({ experimentalFeatures: { unifiedExternalServicesRequest: true } });
     const webrtc = new WebrtcExtension(client as any, {} as any);
     const fakeStanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
 
@@ -1428,6 +1428,161 @@ describe('refreshIceServers', () => {
     }
 
     jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  describe('`unifiedExternalServicesRequest` is turned off (current default)', () => {
+    it('should set jingle iceServers', async () => {
+      const client = new Client({});
+      const webrtc = new WebrtcExtension(client as any, {} as any);
+
+      const fakeStanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
+
+      const spy = jest.spyOn(webrtc, 'setIceTransportPolicy');
+      jest.spyOn(fakeStanza, 'getServices')
+        .mockResolvedValueOnce({
+          services: [
+            { type: 'turn', host: 'turn.server.com' },
+            { port: 123, type: 'turn', host: 'turn.server.com', username: 'user1', password: 'pass1' },
+            { port: 456, type: 'turn', host: 'turn.server.com', username: 'user2', password: 'pass2', transport: 'tcp' }
+          ]
+        } as any)
+        .mockResolvedValueOnce({
+          services: [
+            { port: 234, type: 'stun', host: 'turn.server.com' }
+          ]
+        } as any);
+
+      await webrtc.refreshIceServers();
+      expect(spy).toHaveBeenCalledWith('all', fakeStanza);
+
+      expect(fakeStanza.jingle.iceServers).toEqual([
+        { type: 'turn', urls: 'turn:turn.server.com' },
+        { type: 'turn', urls: 'turn:turn.server.com:123', username: 'user1', credential: 'pass1' },
+        { type: 'turn', urls: 'turn:turn.server.com:456?transport=tcp', username: 'user2', credential: 'pass2' },
+        { type: 'stun', urls: 'stun:turn.server.com:234' }
+      ]);
+    });
+
+    it('should set iceTransportPolicy to relay', async () => {
+      const client = new Client({});
+      const webrtc = new WebrtcExtension(client as any, {} as any);
+      const spy = jest.spyOn(webrtc, 'setIceTransportPolicy');
+      const fakeStanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
+
+      jest.spyOn(fakeStanza, 'getServices')
+        .mockReturnValueOnce({
+          services: [
+            { type: 'turn', host: 'turn.server.com' },
+            { port: 123, type: 'turn', host: 'turn.server.com', username: 'user1', password: 'pass1' },
+            { port: 456, type: 'turn', host: 'turn.server.com', username: 'user2', password: 'pass2', transport: 'tcp' }
+          ]
+        } as any)
+        .mockReturnValueOnce({
+          services: []
+        } as any);
+
+      await webrtc.refreshIceServers();
+
+      expect(spy).toHaveBeenCalledWith('relay', fakeStanza);
+      expect(fakeStanza.jingle.iceServers).toEqual([
+        { type: 'turn', urls: 'turn:turn.server.com' },
+        { type: 'turn', urls: 'turn:turn.server.com:123', username: 'user1', credential: 'pass1' },
+        { type: 'turn', urls: 'turn:turn.server.com:456?transport=tcp', username: 'user2', credential: 'pass2' },
+      ]);
+    });
+
+    it('should retry if getting the servers fails', async () => {
+      const client = new Client({});
+      const webrtc = new WebrtcExtension(client as any, {} as any);
+      const fakeStanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
+
+      const spy = jest.spyOn(webrtc, 'setIceServers');
+      jest.spyOn(fakeStanza, 'getServices')
+        /* signifies the first call */
+        .mockRejectedValueOnce(new Error('Failed to fetch servers'))
+        .mockRejectedValueOnce(new Error('Failed to fetch servers'))
+        /* signifies the second call */
+        .mockReturnValueOnce({
+          services: [
+            { type: 'turn', host: 'turn.server.com' },
+            { port: 123, type: 'turn', host: 'turn.server.com', username: 'user1', password: 'pass1' },
+            { port: 456, type: 'turn', host: 'turn.server.com', username: 'user2', password: 'pass2', transport: 'tcp' }
+          ]
+        } as any)
+        .mockReturnValueOnce({
+          services: [
+            { port: 234, type: 'stun', host: 'turn.server.com' }
+          ]
+        } as any);
+
+      await webrtc.refreshIceServers();
+
+      expect(spy).toHaveBeenCalledWith([
+        { type: 'turn', urls: 'turn:turn.server.com' },
+        { type: 'turn', urls: 'turn:turn.server.com:123', username: 'user1', credential: 'pass1' },
+        { type: 'turn', urls: 'turn:turn.server.com:456?transport=tcp', username: 'user2', credential: 'pass2' },
+        { type: 'stun', urls: 'stun:turn.server.com:234' }
+      ], fakeStanza);
+    });
+
+    it('should try 3 times and then fail', async () => {
+      const client = new Client({});
+      const webrtc = new WebrtcExtension(client as any, {} as any);
+      const fakeStanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
+
+      const spy = jest.spyOn(fakeStanza, 'getServices')
+        /* signifies all calls fail */
+        .mockRejectedValue(new Error('Failed to fetch servers'));
+
+      try {
+        await webrtc.refreshIceServers();
+        fail('should have not been able to fetch ice servers');
+      } catch (error) {
+        expect(spy).toHaveBeenCalledTimes(3 * 2); // 3 times total but each call calls `getServices` twice
+        /* resets state */
+        expect(webrtc['discoRetries']).toBe(0);
+        expect(webrtc['refreshIceServersRetryPromise']).toBe(undefined);
+      }
+    });
+
+    it('should timeout after 15 seconds', async () => {
+      jest.useFakeTimers();
+
+      const client = new Client({});
+      const webrtc = new WebrtcExtension(client as any, {} as any);
+      const fakeStanza = webrtc['stanzaInstance'] = getFakeStanzaClient();
+
+      const spy = jest.spyOn(fakeStanza, 'getServices')
+        /* have the call to fetch services "hang" */
+        .mockImplementation(() => new Promise(res => setTimeout(res, 100 * 1000)));
+
+      const promise = webrtc.refreshIceServers();
+
+      expect(spy).toHaveBeenCalledTimes(1 * 2);
+
+      /* I don't know why these timers & flushes have to work this way... but it is the only combo that works */
+      jest.advanceTimersByTime(15000);
+      await flush();
+
+      jest.advanceTimersByTime(15000);
+      await flush();
+
+      expect(spy).toHaveBeenCalledTimes(2 * 2);
+
+      jest.advanceTimersByTime(15000);
+      expect(spy).toHaveBeenCalledTimes(3 * 2);
+
+      try {
+        await promise;
+        fail('ice servers should have timedout');
+      } catch (error) {
+        expect((error as Error).message).toBe('Timeout waiting for refresh ice servers to finish');
+      }
+
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    });
   });
 });
 
