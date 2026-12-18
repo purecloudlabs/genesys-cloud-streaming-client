@@ -973,58 +973,124 @@ export class WebrtcExtension extends EventEmitter implements StreamingClientExte
       throw new Error('No stanza instance to refresh ice servers');
     }
 
-    const server = stanzaInstance.config.server;
-    const servicesPromise = new Promise<Required<ExternalServiceList>>((resolve, reject) => {
-      setTimeout(() => {
-        reject(new Error('Timeout waiting for refresh ice servers to finish'));
-      }, ICE_SERVER_TIMEOUT);
+    const useSingleRequest = !!this.client.config.experimentalFeatures?.unifiedExternalServicesRequest;
 
-      stanzaInstance.getServices(
-        server as string,
-        undefined,
-        '1'
-      )
-        .then((services) => resolve(services as Required<ExternalServiceList>))
-        .catch(reject);
-    });
+    if (useSingleRequest) {
+      const server = stanzaInstance.config.server;
+      const servicesPromise = new Promise<Required<ExternalServiceList>>((resolve, reject) => {
+        setTimeout(() => {
+          reject(new Error('Timeout waiting for refresh ice servers to finish'));
+        }, ICE_SERVER_TIMEOUT);
 
-    const allServices = await servicesPromise;
+        stanzaInstance.getServices(
+          server as string,
+          undefined,
+          '1'
+        )
+          .then((services) => resolve(services as Required<ExternalServiceList>))
+          .catch(reject);
+      });
 
-    const iceServices = allServices.services.filter((service: ExternalService) => {
-      return ['turn', 'turns', 'stun', 'stuns'].includes(service.type as string);
-    });
-    const iceServers = iceServices.map((service: ExternalService) => {
-      const port = service.port ? `:${service.port}` : '';
-      const ice: ExtendedRTCIceServer = {
-        type: service.type as string,
-        urls: `${service.type}:${service.host}${port}`
-      };
+      const allServices = await servicesPromise;
 
-      if (['turn', 'turns'].includes(service.type as string)) {
-        if (service.transport && service.transport !== 'udp') {
-          ice.urls += `?transport=${service.transport}`;
+      const iceServices = allServices.services.filter((service: ExternalService) => {
+        return ['turn', 'turns', 'stun', 'stuns'].includes(service.type as string);
+      });
+      const iceServers = iceServices.map((service: ExternalService) => {
+        const port = service.port ? `:${service.port}` : '';
+        const ice: ExtendedRTCIceServer = {
+          type: service.type as string,
+          urls: `${service.type}:${service.host}${port}`
+        };
+
+        if (['turn', 'turns'].includes(service.type as string)) {
+          if (service.transport && service.transport !== 'udp') {
+            ice.urls += `?transport=${service.transport}`;
+          }
+          if (service.username) {
+            ice.username = service.username;
+          }
+          if (service.password) {
+            ice.credential = service.password;
+          }
         }
-        if (service.username) {
-          ice.username = service.username;
-        }
-        if (service.password) {
-          ice.credential = service.password;
-        }
+        return ice;
+      });
+
+      this.setIceServers(iceServers, stanzaInstance);
+
+      const hasStunServers = iceServers.some((server: ExtendedRTCIceServer) => server.type === 'stun');
+      if (!hasStunServers) {
+        this.logger.info('No stun servers received, setting iceTransportPolicy to "relay"');
+        this.setIceTransportPolicy('relay', stanzaInstance);
+      } else {
+        this.setIceTransportPolicy('all', stanzaInstance);
       }
-      return ice;
-    });
 
-    this.setIceServers(iceServers, stanzaInstance);
-
-    const hasStunServers = iceServers.some((server: ExtendedRTCIceServer) => server.type === 'stun');
-    if (!hasStunServers) {
-      this.logger.info('No stun servers received, setting iceTransportPolicy to "relay"');
-      this.setIceTransportPolicy('relay', stanzaInstance);
+      return iceServers;
     } else {
-      this.setIceTransportPolicy('all', stanzaInstance);
-    }
+      const server = stanzaInstance.config.server;
+      const turnServersPromise = stanzaInstance.getServices(
+        server as string,
+        'turn',
+        '1'
+      );
+      const stunServersPromise = stanzaInstance.getServices(
+        server as string,
+        'stun',
+        '1'
+      );
 
-    return iceServers;
+      const servicesPromise = new Promise<[Required<ExternalServiceList>, Required<ExternalServiceList>]>((resolve, reject) => {
+        setTimeout(() => {
+          reject(new Error('Timeout waiting for refresh ice servers to finish'));
+        }, ICE_SERVER_TIMEOUT);
+
+        Promise.all([
+          turnServersPromise,
+          stunServersPromise
+        ])
+          .then(([turn, stun]) => {
+            resolve([turn, stun] as [Required<ExternalServiceList>, Required<ExternalServiceList>]);
+          })
+          .catch(reject);
+      });
+
+      const [turnServers, stunServers] = await servicesPromise;
+
+      const iceServers = [
+        ...turnServers.services,
+        ...stunServers.services
+      ].map((service: ExternalService) => {
+        const port = service.port ? `:${service.port}` : '';
+        const ice: ExtendedRTCIceServer = {
+          type: service.type as string,
+          urls: `${service.type}:${service.host}${port}`
+        };
+        if (['turn', 'turns'].includes(service.type as string)) {
+          if (service.transport && service.transport !== 'udp') {
+            ice.urls += `?transport=${service.transport}`;
+          }
+          if (service.username) {
+            ice.username = service.username;
+          }
+          if (service.password) {
+            ice.credential = service.password;
+          }
+        }
+        return ice;
+      });
+
+      this.setIceServers(iceServers, stanzaInstance);
+      if (!stunServers.services.length) {
+        this.logger.info('No stun servers received, setting iceTransportPolicy to "relay"');
+        this.setIceTransportPolicy('relay', stanzaInstance);
+      } else {
+        this.setIceTransportPolicy('all', stanzaInstance);
+      }
+
+      return iceServers;
+    }
   }
 
   setIceServers (iceServers: any[], stanzaInstance: NamedAgent) {
